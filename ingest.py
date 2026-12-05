@@ -91,7 +91,7 @@ def load_documents(data_dir):
     docs = []
     for root, _, files in os.walk(data_dir):
         for name in sorted(files):
-            if name.startswith(("~$", "._")):
+            if name.startswith(("~$", "._")) or name.lower() in ("requirements.txt", "readme.md"):
                 continue
             path = os.path.join(root, name)
             ext = os.path.splitext(name)[1].lower()
