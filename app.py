@@ -15,7 +15,8 @@ from groq import Groq
 # ------------------------------------------------------------------
 # Settings
 # ------------------------------------------------------------------
-INDEX_DIR = "faiss_index"
+APP_DIR = os.path.dirname(os.path.abspath(__file__))   # folder that contains app.py
+INDEX_DIR_NAME = "faiss_index"
 APP_NAME_EN = "Punjab Livestock Rehnuma"
 APP_NAME_UR = "پنجاب لائیو سٹاک رہنما"
 HELPLINE = "0800-09211"
@@ -263,9 +264,35 @@ def render_sources(hits):
 # ------------------------------------------------------------------
 # Load data
 # ------------------------------------------------------------------
-if not os.path.exists(os.path.join(INDEX_DIR, "index.faiss")):
-    st.error(f"Knowledge base not found. Upload the **{INDEX_DIR}/** folder "
-             "(index.faiss, chunks.json, config.json) next to app.py.")
+def find_index_dir():
+    """Find the folder holding index.faiss + chunks.json + config.json.
+    Works if app.py is in a sub-folder, if the zip was extracted into a nested
+    faiss_index/faiss_index folder, or if the 3 files were uploaded to the repo root."""
+    needed = ("index.faiss", "chunks.json", "config.json")
+    candidates = [os.path.join(APP_DIR, INDEX_DIR_NAME), APP_DIR,
+                  os.path.join(os.getcwd(), INDEX_DIR_NAME), os.getcwd()]
+    for root in (APP_DIR, os.getcwd()):
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+            if "index.faiss" in filenames:
+                candidates.append(dirpath)
+    for c in candidates:
+        if all(os.path.isfile(os.path.join(c, f)) for f in needed):
+            return c
+    return None
+
+
+INDEX_DIR = find_index_dir()
+if INDEX_DIR is None:
+    st.error("Knowledge base not found. The repo must contain a **faiss_index/** folder "
+             "with index.faiss, chunks.json and config.json.")
+    with st.expander("Files the app can see (for troubleshooting)"):
+        seen = []
+        for dirpath, dirnames, filenames in os.walk(APP_DIR):
+            dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+            for f in filenames:
+                seen.append(os.path.relpath(os.path.join(dirpath, f), APP_DIR))
+        st.code("\n".join(sorted(seen)) or "(no files)")
     st.stop()
 
 INDEX, CHUNKS, CONFIG = load_knowledge_base(INDEX_DIR)
