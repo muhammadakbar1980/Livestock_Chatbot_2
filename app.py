@@ -282,10 +282,32 @@ def find_index_dir():
     return None
 
 
+@st.cache_resource(show_spinner="First start: building the knowledge base from your documents (about 1 minute)...")
+def build_index_from_documents():
+    """If no faiss_index was uploaded, build it here from the PDF/DOCX files in the repo."""
+    import ingest                                      # ingest.py must be in the repo
+    data_dir = os.path.join(APP_DIR, "Data")
+    if not os.path.isdir(data_dir):
+        data_dir = APP_DIR                             # documents uploaded next to app.py
+    docs = ingest.load_documents(data_dir)
+    if not docs:
+        return None
+    records = ingest.make_chunks(docs, ingest.CHUNK_SIZE, ingest.CHUNK_OVERLAP)
+    out_dir = os.path.join(APP_DIR, INDEX_DIR_NAME)
+    ingest.build_index(records, ingest.MODEL_NAME, out_dir)
+    return out_dir
+
+
 INDEX_DIR = find_index_dir()
 if INDEX_DIR is None:
-    st.error("Knowledge base not found. The repo must contain a **faiss_index/** folder "
-             "with index.faiss, chunks.json and config.json.")
+    try:
+        INDEX_DIR = build_index_from_documents()
+    except Exception as e:
+        st.error(f"Could not build the knowledge base: {e}")
+        INDEX_DIR = None
+if INDEX_DIR is None:
+    st.error("Knowledge base not found. Upload a **faiss_index/** folder, or your PDF/Word "
+             "documents (next to app.py or in a **Data/** folder) together with ingest.py.")
     with st.expander("Files the app can see (for troubleshooting)"):
         seen = []
         for dirpath, dirnames, filenames in os.walk(APP_DIR):
